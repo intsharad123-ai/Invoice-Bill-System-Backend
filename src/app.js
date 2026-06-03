@@ -12,6 +12,7 @@ dotenv.config()
 app.use(express.json());
 app.use(cors());
 
+
 app.use("/auth",     Userrouter);
 app.use("/product",  Productrouter);
 app.use("/cart",     Cartrouter);
