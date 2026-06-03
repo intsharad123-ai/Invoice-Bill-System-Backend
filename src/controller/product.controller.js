@@ -64,9 +64,14 @@ export const createProduct = async (req, res) => {
 
 export const getAllProducts = async (req, res) => {
   try {
-    const products = await ProductModel.find().sort({
-      createdAt: -1,
-    });
+    const { status } = req.query; // "active" | "inactive" | undefined (all)
+
+    const filter =
+      status === "active"   ? { isActive: true }  :
+      status === "inactive" ? { isActive: false } :
+      {};
+
+    const products = await ProductModel.find(filter).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
@@ -75,11 +80,85 @@ export const getAllProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Products Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
     });
+  }
+};
+
+export const updateProduct = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { productTitle, price, category, stock, image, description } = req.body;
+
+    const product = await ProductModel.findById(id);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
+    }
+
+    // Check duplicate title — ignore current product
+    if (productTitle && productTitle.trim() !== product.productTitle) {
+      const existing = await ProductModel.findOne({
+        productTitle: productTitle.trim(),
+        _id: { $ne: id },
+      });
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: "Product with this title already exists",
+        });
+      }
+    }
+
+    // Update only provided fields
+    if (productTitle !== undefined) product.productTitle = productTitle.trim();
+    if (price       !== undefined) product.price        = price;
+    if (category    !== undefined) product.category     = category.trim();
+    if (stock       !== undefined) product.stock        = stock;
+    if (image       !== undefined) product.image        = image;
+    if (description !== undefined) product.description  = description;
+
+    await product.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Product updated successfully",
+      data: product,
+    });
+  } catch (error) {
+    console.error("Update Product Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+export const toggleProductStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const product = await ProductModel.findById(id);
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+
+    product.isActive = !product.isActive;
+    await product.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Product marked as ${product.isActive ? "active" : "inactive"}`,
+      data: product,
+    });
+  } catch (error) {
+    console.error("Toggle Status Error:", error);
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 
